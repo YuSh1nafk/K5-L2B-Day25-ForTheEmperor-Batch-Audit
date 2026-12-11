@@ -36,6 +36,15 @@ SIZES = {
 }
 # Median box base (z - h/2) per class over the VF reference labels, in metres
 REF_BASE = {"Car": -1.74, "Truck": -1.65, "Bus": -1.73, "Cyclist": -1.56, "Pedestrian": -1.46}
+# Median dimensions of the six-lot pre-label set (T3 analysis). Used as the
+# "other lots" reference for a whole-lot size error; Table 4.3 is still applied box by box.
+TYPICAL = {
+    "Car": (4.05, 1.73, 1.50),
+    "Truck": (4.90, 1.95, 1.90),
+    "Bus": (11.85, 2.93, 3.05),
+    "Cyclist": (1.89, 0.70, 1.75),
+    "Pedestrian": (0.88, 0.78, 1.72),
+}
 LOT_TYPES = ("L-YAW", "L-SIZE", "L-Z", "L-XY", "L-OTHER", "L-NONE")
 MAX_RANGE = 50.0
 
@@ -108,20 +117,126 @@ def rule_points(box, ctx):
 
 # ---- Lot rules. Each returns {"flag", "type", "evidence"}. ----
 
+def angle_between(a, b):
+    """Smallest absolute difference between two yaw angles, in radians (0 … pi)."""
+    d = abs((a - b) % math.tau)
+    return min(d, math.tau - d)
+
+
 def batch_rule_base(lot, ctx):
-    """Example: median box base per class against REF_BASE. Threshold 0.25 m is a placeholder."""
+    """L-Z: median box base per class, checked against REF_BASE and the local ground.
+
+    Both checks must agree, so a sidewalk, ramp or sparse ground ring does not raise a
+    false alarm: the class median has to sit clearly off the VF reference *and* the boxes
+    have to float above (or sink below) the ground measured around them.
+    """
     evidence, flag = {}, False
     for cls, ref in REF_BASE.items():
-        values = [base(b) for b in lot if b["label"] == cls]
-        if len(values) < 5:
+        group = [b for b in lot if b["label"] == cls]
+        if len(group) < 8:
             continue
-        median = round(statistics.median(values), 3)
-        evidence[f"median_base_{cls.lower()}"] = median
-        evidence[f"n_{cls.lower()}"] = len(values)
-        if abs(median - ref) > 0.25:
+        med = statistics.median(base(b) for b in group)
+        ground = [(base(b) - g) for b in group if (g := ctx.ground_z(b)) is not None]
+        med_ground = statistics.median(ground) if ground else None
+        evidence[f"median_base_{cls.lower()}"] = round(med, 3)
+        evidence[f"delta_ref_{cls.lower()}"] = round(med - ref, 3)
+        evidence[f"n_{cls.lower()}"] = len(group)
+        if med_ground is not None:
+            evidence[f"base_minus_ground_{cls.lower()}"] = round(med_ground, 2)
+            evidence[f"e2_rate_{cls.lower()}"] = round(
+                sum(abs(d) > 0.3 for d in ground) / len(ground), 2)
+            # same sign: floating above ground, not merely a noisy ring
+            if abs(med - ref) > 0.3 and abs(med_ground) > 0.3 and (med - ref) * med_ground > 0:
+                flag = True
+                evidence[f"ref_{cls.lower()}"] = ref
+    return {"flag": flag, "type": "L-Z" if flag else "L-NONE", "evidence": evidence}
+
+
+def batch_rule_size(lot, ctx):
+    """L-SIZE: median dimensions per class against Table 4.3 and the other lots.
+
+    A whole-lot scale error pushes most boxes out of Table 4.3 *and* moves at least two
+    median dimensions more than 10% away from the six-lot median, so one odd dimension
+    from a mixed pedestrian/bike population does not flag the lot.
+    """
+    evidence, flag = {}, False
+    for cls in SIZES:
+        group = [b for b in lot if b["label"] == cls]
+        if len(group) < 8:
+            continue
+        med = {k: statistics.median(b[k] for b in group) for k in "lwh"}
+        inside = sum(all(low <= b[k] <= high for k, (low, high) in zip("lwh", SIZES[cls]))
+                     for b in group) / len(group)
+        ref = TYPICAL[cls]
+        ratios = [med[k] / r for k, r in zip("lwh", ref)]
+        far = sum(abs(r - 1) > 0.10 for r in ratios)
+        evidence[f"median_{cls.lower()}"] = [round(med[k], 2) for k in "lwh"]
+        evidence[f"inside_table_{cls.lower()}"] = round(inside, 2)
+        evidence[f"scale_vs_lots_{cls.lower()}"] = [round(r, 2) for r in ratios]
+        evidence[f"n_{cls.lower()}"] = len(group)
+        if inside < 0.35 and far >= 2:
             flag = True
             evidence[f"ref_{cls.lower()}"] = ref
-    return {"flag": flag, "type": "L-Z" if flag else "L-NONE", "evidence": evidence}
+    return {"flag": flag, "type": "L-SIZE" if flag else "L-NONE", "evidence": evidence}
+
+
+def batch_rule_xy(lot, ctx):
+    """L-XY: systematic horizontal shift between box centres and their LiDAR points.
+
+    Natural visibility bias is radial (the sensor sees the near surface), so fitting
+    offset = a * radial_direction + b and testing the residual b removes it. A constant
+    lot-wide translation leaves a residual vector that stays after the fit.
+    """
+    evidence, flag = {}, False
+    for cls in SIZES:
+        rows = []
+        for b in lot:
+            if b["label"] != cls:
+                continue
+            points = ctx.points_in(b)
+            rng = math.hypot(b["x"], b["y"])
+            if len(points) < 8 or rng < 3:
+                continue
+            rows.append((b["x"] / rng, b["y"] / rng,
+                         b["x"] - points[:, 0].mean(), b["y"] - points[:, 1].mean()))
+        if len(rows) < 10:
+            continue
+        a = np.array([[r[0], r[1], 1.0, 0.0] for r in rows])
+        bx, *_ = np.linalg.lstsq(a, np.array([r[2] for r in rows]), rcond=None)
+        a = np.array([[r[0], r[1], 0.0, 1.0] for r in rows])
+        by, *_ = np.linalg.lstsq(a, np.array([r[3] for r in rows]), rcond=None)
+        dx, dy = float(bx[2]), float(by[3])
+        evidence[f"residual_shift_{cls.lower()}"] = (round(dx, 2), round(dy, 2))
+        evidence[f"n_{cls.lower()}"] = len(rows)
+        if math.hypot(dx, dy) > 0.25:
+            flag = True
+    return {"flag": flag, "type": "L-XY" if flag else "L-NONE", "evidence": evidence}
+
+
+def batch_rule_yaw(lot, ctx):
+    """L-YAW: share of Cyclists facing > 135° away from the nearest Car within 8 m.
+
+    This is only a signal: a cyclist riding against traffic is legal, so the lot flags
+    only when most cyclists in the lot disagree with the nearby cars. Camera views confirm.
+    """
+    evidence, flag = {}, False
+    diffs = []
+    for b in lot:
+        if b["label"] != "Cyclist":
+            continue
+        cars = [o for o in ctx.neighbors(b, 8.0) if o["label"] == "Car"]
+        if not cars:
+            continue
+        car = min(cars, key=lambda o: math.hypot(o["x"] - b["x"], o["y"] - b["y"]))
+        diffs.append(angle_between(b["yaw"], car["yaw"]))
+    evidence["n_cyclist_car_pairs"] = len(diffs)
+    if diffs:
+        reversed_rate = sum(d > math.radians(135) for d in diffs) / len(diffs)
+        evidence["reversed_rate"] = round(reversed_rate, 2)
+        evidence["median_diff_deg"] = round(math.degrees(statistics.median(diffs)), 1)
+        if len(diffs) >= 8 and reversed_rate >= 0.6:
+            flag = True
+    return {"flag": flag, "type": "L-YAW" if flag else "L-NONE", "evidence": evidence}
 
 
 # Add batch_rule_* for the other lot-level types you planned (L-YAW, L-SIZE, L-XY, ...).

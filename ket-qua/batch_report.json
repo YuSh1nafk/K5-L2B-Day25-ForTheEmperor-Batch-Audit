@@ -1,0 +1,95 @@
+[
+  {
+    "lot": "lo1",
+    "flag": true,
+    "type": "L-XY",
+    "evidence": {
+      "residual_shift_car": [
+        0.05,
+        -0.07
+      ],
+      "n_car": 119,
+      "residual_shift_cyclist": [
+        0.16,
+        -0.23
+      ],
+      "n_cyclist": 65
+    },
+    "rule": "batch_rule_xy"
+  },
+  {
+    "lot": "lo2",
+    "flag": false,
+    "type": "L-NONE",
+    "evidence": {}
+  },
+  {
+    "lot": "lo3",
+    "flag": false,
+    "type": "L-NONE",
+    "evidence": {}
+  },
+  {
+    "lot": "lo4",
+    "flag": true,
+    "type": "L-SIZE",
+    "evidence": {
+      "median_car": [
+        3.54,
+        1.49,
+        1.27
+      ],
+      "inside_table_car": 0.0,
+      "scale_vs_lots_car": [
+        0.87,
+        0.86,
+        0.85
+      ],
+      "n_car": 135,
+      "ref_car": [
+        4.05,
+        1.73,
+        1.5
+      ],
+      "median_cyclist": [
+        1.9,
+        0.68,
+        1.77
+      ],
+      "inside_table_cyclist": 0.97,
+      "scale_vs_lots_cyclist": [
+        1.01,
+        0.98,
+        1.01
+      ],
+      "n_cyclist": 30
+    },
+    "rule": "batch_rule_size"
+  },
+  {
+    "lot": "lo5",
+    "flag": false,
+    "type": "L-NONE",
+    "evidence": {}
+  },
+  {
+    "lot": "lo6",
+    "flag": true,
+    "type": "L-Z",
+    "evidence": {
+      "median_base_car": -1.23,
+      "delta_ref_car": 0.51,
+      "n_car": 128,
+      "base_minus_ground_car": 0.52,
+      "e2_rate_car": 0.78,
+      "ref_car": -1.74,
+      "median_base_cyclist": -0.89,
+      "delta_ref_cyclist": 0.67,
+      "n_cyclist": 59,
+      "base_minus_ground_cyclist": 0.55,
+      "e2_rate_cyclist": 0.71,
+      "ref_cyclist": -1.56
+    },
+    "rule": "batch_rule_base"
+  }
+]
