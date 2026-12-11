@@ -11,11 +11,11 @@ Mỗi người một dòng. Giữ nguyên cột MSSV vì `labkit` đối chiếu
 
 | MSSV | Họ và tên | Mã vai | Phần việc |
 | --- | --- | --- | --- |
-| 03350 | Hoang Duy Vuong | P1 | |
-| 03320 | Nguyen The Tung | P2 | |
-| 04036 | Nguyen Minh Duc | P3 | |
-| 04064 | Le Tuan Anh | P4 | |
-| 04050 | Pham Trung Thanh | P5 | |
+| 03350 | Hoang Duy Vuong | P1 | Trưởng nhóm, hướng dẫn, kế hoạch, diagnosis, group_report (giữ lo1, lo2) |
+| 03320 | Nguyen The Tung | P2 | Phụ trách script batch_checks.py, fix_lot.py, máy chạy script (giữ lo3) |
+| 04036 | Nguyen Minh Duc | P3 | Phụ trách nhật ký, ngân sách, model_defect_report, tickets (giữ lo4) |
+| 04064 | Le Tuan Anh | P4 | Phụ trách QC >= 60 box, qc.csv, decision.md (giữ lo5) |
+| 04050 | Pham Trung Thanh | P5 | Điều phối, nhắc giờ, Git, labkit, T1 prelabel_report, slide present.pdf (giữ lo6) |
 
 ## Chia vòng
 
@@ -45,10 +45,10 @@ Mỗi người một dòng. Giữ nguyên cột MSSV vì `labkit` đối chiếu
 
 | Vai trò | Thành viên |
 | --- | --- |
-| Phụ trách hướng dẫn: kế hoạch, mã lỗi, luật quyết định, nguyên nhân gốc | |
-| Phụ trách script: `batch_checks.py`, `fix_lot.py` | |
-| Phụ trách nhật ký: nhật ký mở box và sửa, ngân sách, báo cáo lỗi model, phiếu lỗi | |
-| Phụ trách QC: QC ≥ 60 box, `qc.csv`, `decision.md` | |
-| Thành viên thứ 5: nhắc giờ, đổi vòng, tên tệp, slide | |
+| Phụ trách hướng dẫn: kế hoạch, mã lỗi, luật quyết định, nguyên nhân gốc | P1 · Hoang Duy Vuong |
+| Phụ trách script: `batch_checks.py`, `fix_lot.py` | P2 · Nguyen The Tung |
+| Phụ trách nhật ký: nhật ký mở box và sửa, ngân sách, báo cáo lỗi model, phiếu lỗi | P3 · Nguyen Minh Duc |
+| Phụ trách QC: QC ≥ 60 box, `qc.csv`, `decision.md` | P4 · Le Tuan Anh |
+| Thành viên thứ 5: nhắc giờ, đổi vòng, tên tệp, slide | P5 · Pham Trung Thanh |
 
 Làm lô nào thì ngồi máy giữ task của lô đó; máy chung giữ đủ 6 lô (xem [RULES](RULES.md)). Mỗi người ghi một quyết định mình đã đổi sau khi mở box, đưa vào slide 4.
