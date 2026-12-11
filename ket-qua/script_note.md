@@ -8,7 +8,7 @@ Script: `src/batch_checks.py` · chạy `python src/batch_checks.py data --out k
 |---|---|---|---|
 | `batch_rule_base` (L-Z) | Trung vị đáy box (`z − h/2`) theo class, so với `REF_BASE` **và** mặt đất quanh box (`ctx.ground_z`) | lệch chuẩn > 0,30 m **và** \|đáy − ground\| > 0,30 m cùng dấu; n ≥ 8 | **lo6**: Car +0,51/+0,52 m; Cyclist +0,67/+0,55 m so với ref/ground |
 | `batch_rule_size` (L-SIZE) | Trung vị dài/rộng/cao theo class, so với Bảng 4.3 và trung vị 6 lô | tỉ lệ box trong Bảng 4.3 < 35% **và** ≥ 2 chiều lệch > 10%; n ≥ 8 | **lo4**: Car 0/135 box trong Bảng 4.3, scale 0,87/0,86/0,85 |
-| `batch_rule_xy` (L-XY) | Fit `offset = a·radial + b` giữa tâm box và tâm điểm LiDAR trong box; kiểm tra vector dư `b` | \|b\| > 0,25 m; n ≥ 10 | **lo1**: Cyclist lệch (+0,16, −0,23) m |
+| `batch_rule_xy` (L-XY) | Fit `offset = a·radial + b` giữa tâm box và tâm điểm LiDAR trong box; kiểm tra vector dư `b` | \|b\| > 0,25 m; n ≥ 10 | **lo1**: Cyclist lệch (+0,16, −0,23) m; Pedestrian cũng lệch (+0,17, −0,26) nhưng n=7 < 10 nên chỉ là dấu hiệu, xác nhận khi mở box |
 | `batch_rule_yaw` (L-YAW) | Tỉ lệ Cyclist lệch yaw > 135° so với Car gần nhất trong 8 m | n ≥ 8 cặp **và** tỉ lệ ≥ 0,60 | không lô nào (cao nhất lo3 0,41) |
 
 Kết quả: **lo1 = L-XY, lo4 = L-SIZE, lo6 = L-Z**; lo2, lo3, lo5 = `L-NONE`.
