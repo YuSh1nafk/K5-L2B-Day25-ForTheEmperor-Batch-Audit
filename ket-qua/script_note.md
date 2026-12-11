@@ -26,3 +26,39 @@ Kết quả: **lo1 = L-XY, lo4 = L-SIZE, lo6 = L-Z**; lo2, lo3, lo5 = `L-NONE`.
 - **Lỗi lẻ**: box ma (E6), thiếu box (E5), sai class (E4), che khuất (E8) không thành pattern cả lô nên rule lô bỏ qua; nhóm mở box và QC 60 box ở T6 để bắt.
 - **Mẫu nhỏ / xa > 50 m**: các class ít box (Bus, Pedestrian) dễ nhiễu; script yêu cầu n ≥ 8–10 và chỉ xét box trong 50 m, phần còn lại nhóm kiểm bằng mắt.
 - **Mặt đất thưa điểm**: `ctx.ground_z` trả `None` khi ring 0–4 m có < 12 điểm; các box đó không được dùng làm bằng chứng L-Z.
+
+## 4. Danh sách box cần mở (`--box-candidates`)
+
+Lệnh:
+
+```sh
+python src/batch_checks.py data \
+  --out ket-qua/batch_report.json \
+  --flags ket-qua/flags.csv \
+  --box-candidates local/box_candidates.csv
+```
+
+Option này dùng **cùng metric với rule đã flag lô**, không thêm rule mới:
+
+| Type | Class chọn | Metric xếp hạng |
+|---|---|---|
+| `L-Z` | class bị flag có nhiều box nhất | `base − ground`, cùng dấu với trung vị của lô |
+| `L-SIZE` | class bị flag có nhiều box nhất | sai kích thước lớn nhất so với 4,42 × 1,80 × 1,55 m (Car) |
+| `L-XY` | class bị flag có nhiều box nhất | residual chiếu lên vector lệch của lô, sau fit `offset = a·radial + b` |
+| `L-YAW` | Cyclist | góc lệch yaw so với Car gần nhất trong 8 m |
+| `L-NONE` | Car | 2 box random, 2 frame khác nhau |
+
+Điều kiện lọc: **≥ 20 điểm LiDAR**, cách xe **3–30 m**. Sau đó lấy:
+
+1. box lệch nặng nhất;
+2. 2 box lệch tiếp theo ở **frame khác**;
+3. 1 box random, seed `ForTheEmperor`.
+
+Cột CSV: `lot,seq,type,frame,box_id,ui,class,n_points,range_m,metric,metric_name,pp_id`.
+
+Lưu ý:
+
+- `ui` là số thứ tự cộng dồn trong panel Objects của CVAT; `box_id` là `pN`.
+- `pp_id` lấy từ `prelabel.json`; lo2 không có `pp_id` nên để trống.
+- CSV này chỉ là **gợi ý mở box**. Bằng chứng thật vẫn là `audit_log.csv` với `opened=Y`.
+- Box random có thể không lệch; nó là box đối chứng, không phải box phải fail.

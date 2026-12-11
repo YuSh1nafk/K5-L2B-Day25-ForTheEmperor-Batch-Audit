@@ -2,9 +2,14 @@
 
     python src/batch_checks.py data --out ket-qua/batch_report.json --flags ket-qua/flags.csv
     python src/batch_checks.py data --fixed ket-qua --out ket-qua/batch_report_sau_sua.json
+    python src/batch_checks.py data --box-candidates local/box_candidates.csv
 
 `data` holds lo1 … lo6 from the coach's zip, each with prelabel.json and lidar/<frame>.bin.
 With --fixed DIR, a lot whose DIR/lo<n>_fixed.json exists is read from that file instead.
+With --box-candidates, the script also ranks the boxes to open for T4 (§3 audit_plan): it
+uses the same metric as the lot rule that flagged the lot, keeps boxes with >= 20 LiDAR points
+and <= 30 m, then picks the heaviest box, two more in different frames and one random box
+(seed ForTheEmperor). Lots with L-NONE get two random Car boxes in two frames.
 
 Two kinds of rules, found by name:
   rule_*(box, ctx)        -> list of E codes for one box
@@ -20,6 +25,7 @@ import csv
 import json
 import math
 from pathlib import Path
+import random
 import re
 import statistics
 import sys
@@ -47,6 +53,11 @@ TYPICAL = {
 }
 LOT_TYPES = ("L-YAW", "L-SIZE", "L-Z", "L-XY", "L-OTHER", "L-NONE")
 MAX_RANGE = 50.0
+# audit_plan.md §1: typical Car size used to rank L-SIZE boxes.
+REF_CAR = (4.42, 1.80, 1.55)
+DEFAULT_SEED = "ForTheEmperor"
+BOX_MIN_POINTS = 20
+BOX_MAX_RANGE = 30.0
 
 
 class LotContext:
@@ -312,15 +323,269 @@ def run(lots):
     return report, flags, table
 
 
+def _raw_frames(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))["frames"]
+
+
+def _pp_ids(frames):
+    return {(frame, f"p{i + 1}"): raw.get("pp_id", "")
+            for frame, items in frames.items()
+            for i, raw in enumerate(items)}
+
+
+def _ui_number(frames, frame, box_id):
+    order = list(frames)
+    return sum(len(frames[name]) for name in order[:order.index(frame)]) + int(box_id[1:])
+
+
+def _flagged_classes(entry):
+    """Classes that the lot rule's own evidence marks as affected."""
+    typ, ev = entry["type"], entry.get("evidence", {})
+    classes = []
+    if typ == "L-Z":
+        for cls in SIZES:
+            med = ev.get(f"base_minus_ground_{cls.lower()}")
+            ref = ev.get(f"delta_ref_{cls.lower()}")
+            if isinstance(med, (int, float)) and isinstance(ref, (int, float)):
+                if abs(ref) > 0.3 and abs(med) > 0.3 and ref * med > 0:
+                    classes.append(cls)
+    elif typ == "L-SIZE":
+        for cls in SIZES:
+            inside = ev.get(f"inside_table_{cls.lower()}")
+            ratios = ev.get(f"scale_vs_lots_{cls.lower()}")
+            if isinstance(inside, (int, float)) and isinstance(ratios, list):
+                far = sum(abs(r - 1) > 0.10 for r in ratios if isinstance(r, (int, float)))
+                if inside < 0.35 and far >= 2:
+                    classes.append(cls)
+    elif typ == "L-XY":
+        for cls in SIZES:
+            shift = ev.get(f"residual_shift_{cls.lower()}")
+            if isinstance(shift, (list, tuple)) and len(shift) == 2:
+                if math.hypot(float(shift[0]), float(shift[1])) > 0.25:
+                    classes.append(cls)
+    elif typ == "L-YAW":
+        classes = ["Cyclist"]
+    return classes
+
+
+def _main_class(entry, boxes):
+    """Audit the flagged class with the most boxes: strongest sample, one class per lot."""
+    classes = _flagged_classes(entry)
+    if not classes:
+        return None
+    count = {cls: sum(1 for b in boxes if b["label"] == cls) for cls in classes}
+    return max(classes, key=lambda cls: (count[cls], cls))
+
+
+def _xy_rank(boxes, ctx, cls, min_points, max_range):
+    fit = []
+    for b in boxes:
+        if b["label"] != cls:
+            continue
+        points = ctx.points_in(b)
+        rng = math.hypot(b["x"], b["y"])
+        if len(points) < 8 or rng < 3:
+            continue
+        fit.append((b["x"] / rng, b["y"] / rng,
+                    b["x"] - points[:, 0].mean(), b["y"] - points[:, 1].mean()))
+    if len(fit) < 10:
+        return []
+    a = np.array([[r[0], r[1], 1.0, 0.0] for r in fit])
+    bx, *_ = np.linalg.lstsq(a, np.array([r[2] for r in fit]), rcond=None)
+    a = np.array([[r[0], r[1], 0.0, 1.0] for r in fit])
+    by, *_ = np.linalg.lstsq(a, np.array([r[3] for r in fit]), rcond=None)
+    dx, dy = float(bx[2]), float(by[3])
+    norm = math.hypot(dx, dy)
+    if norm == 0:
+        return []
+    direction = np.array([dx / norm, dy / norm])
+    rows = []
+    for b in boxes:
+        if b["label"] != cls:
+            continue
+        points = ctx.points_in(b)
+        rng = math.hypot(b["x"], b["y"])
+        if len(points) < min_points or rng < 3 or rng > max_range:
+            continue
+        v = np.array([b["x"] - points[:, 0].mean(), b["y"] - points[:, 1].mean()])
+        u = np.array([b["x"] / rng, b["y"] / rng])
+        residual = v - np.array([bx[0] * u[0] + bx[1] * u[1],
+                                 by[0] * u[0] + by[1] * u[1]])
+        rows.append((float(np.dot(residual, direction)), len(points), rng, b))
+    return rows
+
+
+def _size_rank(boxes, ctx, cls, min_points, max_range):
+    ref = REF_CAR if cls == "Car" else TYPICAL[cls]
+    rows = []
+    for b in boxes:
+        if b["label"] != cls:
+            continue
+        points = ctx.points_in(b)
+        rng = math.hypot(b["x"], b["y"])
+        if len(points) < min_points or rng < 3 or rng > max_range:
+            continue
+        err = max(abs(b[k] / v - 1) for k, v in zip("lwh", ref))
+        # A too-small box is the observable signature of a whole-lot shrink.
+        rows.append((err if b["l"] < ref[0] else err * 0.5, len(points), rng, b))
+    return rows
+
+
+def _z_rank(boxes, ctx, cls, min_points, max_range, sign):
+    rows = []
+    for b in boxes:
+        if b["label"] != cls:
+            continue
+        points = ctx.points_in(b)
+        rng = math.hypot(b["x"], b["y"])
+        ground = ctx.ground_z(b)
+        if len(points) < min_points or rng < 3 or rng > max_range or ground is None:
+            continue
+        rows.append((sign * (base(b) - ground), len(points), rng, b))
+    return rows
+
+
+def _yaw_rank(boxes, ctx, cls, min_points, max_range):
+    rows = []
+    for b in boxes:
+        if b["label"] != cls:
+            continue
+        cars = [o for o in ctx.neighbors(b, 8.0) if o["label"] == "Car"]
+        if not cars:
+            continue
+        car = min(cars, key=lambda o: math.hypot(o["x"] - b["x"], o["y"] - b["y"]))
+        points = ctx.points_in(b)
+        rng = math.hypot(b["x"], b["y"])
+        if len(points) < min_points or rng < 3 or rng > max_range:
+            continue
+        rows.append((math.degrees(angle_between(b["yaw"], car["yaw"])), len(points), rng, b))
+    return rows
+
+
+def _random_car_rows(boxes, ctx, min_points, max_range):
+    rows = []
+    for b in boxes:
+        if b["label"] != "Car":
+            continue
+        points = ctx.points_in(b)
+        rng = math.hypot(b["x"], b["y"])
+        if len(points) < min_points or rng < 3 or rng > max_range:
+            continue
+        rows.append((0.0, len(points), rng, b))
+    return rows
+
+
+def _rank_entry(entry, boxes, ctx, min_points, max_range):
+    typ = entry["type"]
+    cls = _main_class(entry, boxes)
+    if cls is None:
+        return [], ""
+    if typ == "L-Z":
+        med = float(entry.get("evidence", {}).get(f"base_minus_ground_{cls.lower()}", 0.0) or 0.0)
+        sign = 1.0 if med >= 0 else -1.0
+        return _z_rank(boxes, ctx, cls, min_points, max_range, sign), "base-ground"
+    if typ == "L-SIZE":
+        return _size_rank(boxes, ctx, cls, min_points, max_range), "size_err"
+    if typ == "L-XY":
+        return _xy_rank(boxes, ctx, cls, min_points, max_range), "residual_xy"
+    if typ == "L-YAW":
+        return _yaw_rank(boxes, ctx, cls, min_points, max_range), "yaw_diff"
+    return [], ""
+
+
+def _pick_top(rows, top=3, extra=1, seed=DEFAULT_SEED):
+    rows = sorted(rows, key=lambda r: -r[0])
+    chosen, frames = [], set()
+    for row in rows:
+        frame = row[3]["frame"]
+        if frame in frames:
+            continue
+        frames.add(frame)
+        chosen.append(row)
+        if len(chosen) == top:
+            break
+    if extra and rows:
+        used = {(r[3]["frame"], r[3]["box_id"]) for r in chosen}
+        pool = [r for r in rows if (r[3]["frame"], r[3]["box_id"]) not in used]
+        if pool:
+            chosen.append(pool[random.Random(seed).randrange(len(pool))])
+    return chosen
+
+
+def _pick_random_frames(rows, count=2, seed=DEFAULT_SEED):
+    rnd = random.Random(seed)
+    pool = list(rows)
+    chosen, frames = [], set()
+    while len(chosen) < count and pool:
+        row = pool.pop(rnd.randrange(len(pool)))
+        frame = row[3]["frame"]
+        if frame in frames:
+            continue
+        frames.add(frame)
+        chosen.append(row)
+    return chosen
+
+
+CANDIDATE_FIELDS = ("lot", "seq", "type", "frame", "box_id", "ui", "class",
+                    "n_points", "range_m", "metric", "metric_name", "pp_id")
+
+
+def write_box_candidates(lots, report, path, seed=DEFAULT_SEED,
+                         min_points=BOX_MIN_POINTS, max_range=BOX_MAX_RANGE):
+    """Write the T4 box list: same metric as the lot rule, 1 + 3 boxes per flagged lot."""
+    out = []
+    for entry in report:
+        lot = entry["lot"]
+        lot_dir, lot_path = lots[lot]
+        boxes = read_lot(lot_path)
+        ctx = LotContext(lot_dir, boxes)
+        frames = _raw_frames(lot_path)
+        pp = _pp_ids(frames)
+        if entry["type"] == "L-NONE":
+            rows = _random_car_rows(boxes, ctx, min_points, max_range)
+            chosen = _pick_random_frames(rows, 2, seed)
+            metric_name = "random"
+        else:
+            rows, metric_name = _rank_entry(entry, boxes, ctx, min_points, max_range)
+            chosen = _pick_top(rows, 3, 1, seed)
+        if not chosen:
+            print(f"{lot} {entry['type']}: không đủ box đạt {min_points} điểm / {max_range:g} m",
+                  file=sys.stderr)
+        for seq, (score, npoints, rng, box) in enumerate(chosen, 1):
+            out.append({
+                "lot": lot,
+                "seq": seq,
+                "type": entry["type"],
+                "frame": box["frame"],
+                "box_id": box["box_id"],
+                "ui": _ui_number(frames, box["frame"], box["box_id"]),
+                "class": box["label"],
+                "n_points": npoints,
+                "range_m": round(rng, 1),
+                "metric": round(score, 2) if metric_name != "random" else "",
+                "metric_name": metric_name,
+                "pp_id": pp.get((box["frame"], box["box_id"]), ""),
+            })
+    path = Path(path)
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=CANDIDATE_FIELDS)
+        writer.writeheader()
+        writer.writerows(out)
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("data", type=Path, help="thư mục chứa lo1 … lo6")
     parser.add_argument("--fixed", type=Path, help="thư mục có lo<n>_fixed.json để dùng thay prelabel.json")
     parser.add_argument("--out", type=Path, default=Path("batch_report.json"))
     parser.add_argument("--flags", type=Path, help="ghi cờ từng box ra CSV")
+    parser.add_argument("--box-candidates", type=Path,
+                        help="ghi danh sách box cần mở theo audit_plan §3 (1 + 3 box, L-NONE: 2 random)")
     args = parser.parse_args()
     try:
-        report, flags, table = run(find_lots(args.data, args.fixed))
+        lots = find_lots(args.data, args.fixed)
+        report, flags, table = run(lots)
     except (OSError, ValueError, KeyError) as exc:
         parser.exit(2, f"{exc}\n")
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -329,6 +594,9 @@ def main():
             writer = csv.writer(handle)
             writer.writerow(("lot", "frame", "box_id", "class", "code", "rule"))
             writer.writerows(flags)
+    if args.box_candidates:
+        candidates = write_box_candidates(lots, report, args.box_candidates)
+        print(f"{len(candidates)} box ứng viên -> {args.box_candidates}", file=sys.stderr)
     print("lot | class | n | l | w | h | trong_bang_4_3 | base")
     for row in table:
         print(" | ".join(map(str, row)))
