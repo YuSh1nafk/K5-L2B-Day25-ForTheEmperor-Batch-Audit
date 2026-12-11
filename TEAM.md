@@ -1,7 +1,7 @@
 # TEAM · Day 25
 
-- Mã nhóm:
-- Lớp:
+- Mã nhóm: ForTheEmperor
+- Lớp: L2B
 
 Mỗi người có một mã vai `P1` … `P5`; dùng đúng mã này trong mọi nhật ký. T4 có 3 vòng, sau mỗi vòng lô chuyển sang người kế tiếp, nên mỗi lô qua 3 người. `lo1` … `lo6` trong bảng là 6 lô; số lô trong ô là lô bạn phụ trách ở vòng đó.
 
@@ -11,7 +11,11 @@ Mỗi người một dòng. Giữ nguyên cột MSSV vì `labkit` đối chiếu
 
 | MSSV | Họ và tên | Mã vai | Phần việc |
 | --- | --- | --- | --- |
-| | | | |
+| 03350 | Hoang Duy Vuong | P1 | |
+| 03320 | Nguyen The Tung | P2 | |
+| 04036 | Nguyen Minh Duc | P3 | |
+| 04064 | Le Tuan Anh | P4 | |
+| 04050 | Pham Trung Thanh | P5 | |
 
 ## Chia vòng
 
