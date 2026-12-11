@@ -1,0 +1,71 @@
+{
+  "group": "ForTheEmperor",
+  "lots": {
+    "lo1": {
+      "flag": true,
+      "type": "L-XY",
+      "scope": "Cyclist, Pedestrian",
+      "fix": {"dx": -0.36, "dy": 0.42},
+      "evidence": "residual_shift_cyclist (+0.16, -0.23) m n=65, 97% lệch cùng hướng ở 6/6 frame; Car 0.08 m, lô khác <= 0.07 m. Sau sửa phần dư 0.02 m, điểm trong box Cyclist trung vị 66 -> 132; 4 box mở vòng 2 có thêm điểm (100->189, 77->104, 27->66, 94->224)",
+      "verdict": "Release",
+      "root_cause": "quy trình",
+      "opened": 4,
+      "final_file": "lo1_fixed.json"
+    },
+    "lo2": {
+      "flag": false,
+      "type": "L-NONE",
+      "scope": "",
+      "fix": {},
+      "evidence": "Không rule lô nào cảnh báo; Car 4.39 x 1.83 x 1.56 m (lệch <= 9% so với 5 lô), đáy - đất Car +0.08 m, lệch ngang mọi class <= 0.07 m; 2 box Car ngẫu nhiên mở ở vòng 2 có xe thật",
+      "verdict": "Release",
+      "root_cause": "",
+      "opened": 2,
+      "final_file": ""
+    },
+    "lo3": {
+      "flag": false,
+      "type": "L-NONE",
+      "scope": "",
+      "fix": {},
+      "evidence": "Không rule lô nào cảnh báo; Cyclist ngược Car gần nhất 0.41 < ngưỡng 0.60; đáy - đất Car +0.05 m; lệch ngang mọi class <= 0.06 m",
+      "verdict": "Release",
+      "root_cause": "",
+      "opened": 0,
+      "final_file": ""
+    },
+    "lo4": {
+      "flag": true,
+      "type": "L-SIZE",
+      "scope": "Car",
+      "fix": {"scale_l": 1.16, "scale_w": 1.16, "scale_h": 1.16, "keep_base": true},
+      "evidence": "Car 3.54 x 1.49 x 1.27 m, 0/135 trong Bảng 4.3, tỉ số với 5 lô 0.87/0.86/0.85; Cyclist bình thường. Sau sửa 4.11 x 1.72 x 1.48 m, 53% trong Bảng 4.3, tỉ số 1.02/0.99/0.99, hết cảnh báo",
+      "verdict": "Release",
+      "root_cause": "quy trình",
+      "opened": 0,
+      "final_file": "lo4_fixed.json"
+    },
+    "lo5": {
+      "flag": false,
+      "type": "L-NONE",
+      "scope": "",
+      "fix": {},
+      "evidence": "Không rule lô nào cảnh báo; Car 4.12 x 1.74 x 1.50 m, đáy - đất Car +0.14 m; QC 9/9 box: 7 OK, 1 E6 nang (box ma tại gốc xe, lỗi model), 1 E3 nhe",
+      "verdict": "Release",
+      "root_cause": "",
+      "opened": 0,
+      "final_file": ""
+    },
+    "lo6": {
+      "flag": true,
+      "type": "L-Z",
+      "scope": "Car, Cyclist, Pedestrian",
+      "fix": {"dz": -0.46},
+      "evidence": "Đáy - đất Car +0.52 m (lô sạch +0.05..+0.14), Cyclist +0.55 m; đáy Car -1.23 m so với trung vị 5 lô -1.70 m; E2 Car 78%. 4 box mở vòng 2 lơ lửng. Sau sửa đáy - đất Car +0.06, Cyclist +0.09, E2 Car 32%, hết cảnh báo",
+      "verdict": "Release",
+      "root_cause": "cảm biến",
+      "opened": 4,
+      "final_file": "lo6_fixed.json"
+    }
+  }
+}

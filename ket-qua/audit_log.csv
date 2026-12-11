@@ -7,3 +7,7 @@ lo1,s03f49,p36,Cyclist,,,N,,,,,v?ng 3 ? task 90 ? pp_id=611 ? sau s?a
 lo1,s04f15,p3,Cyclist,,,N,,,,,v?ng 3 ? task 90 ? pp_id=732 ? sau s?a
 lo2,s04f12,p9,Car,2,P2,Y,,,,N,ID CVAT 98; c? xe th?t; l?ch tr?i kho?ng 0.3 m; ch?a k?t lu?n E7
 lo2,s03f33,p4,Car,2,P2,Y,,,,N,ID CVAT 81; c? xe th?t; l?ch tr?i kho?ng 0.2 m; l?ch h??ng ch?a ?o g?c
+lo6,s05f41,p5,Car,2,P1,Y,E2,nang,lot,Y,box candidates #1 pp_id=311; đáy lơ lửng trên mặt đường ở side view
+lo6,s01f43,p33,Car,2,P1,Y,E2,nang,lot,Y,box candidates #2 pp_id=439; đáy lơ lửng như #1
+lo6,s03f57,p5,Car,2,P1,Y,E2,nang,lot,Y,box candidates #3 pp_id=615; đáy lơ lửng như #1
+lo6,s04f47,p19,Car,2,P1,Y,E2,chinh,lot,Y,box ngẫu nhiên pp_id=661; P1 xác nhận cùng kiểu lệch (ground_z của script ở box này không tin được)

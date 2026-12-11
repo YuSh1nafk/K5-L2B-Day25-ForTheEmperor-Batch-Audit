@@ -1,0 +1,56 @@
+[
+  {
+    "lot": "lo1",
+    "flag": true,
+    "type": "L-Z",
+    "evidence": {
+      "median_base_car": -1.627,
+      "delta_ref_car": 0.113,
+      "n_car": 141,
+      "base_minus_ground_car": 0.07,
+      "e2_rate_car": 0.38,
+      "median_base_cyclist": -1.183,
+      "delta_ref_cyclist": 0.377,
+      "n_cyclist": 69,
+      "base_minus_ground_cyclist": 0.32,
+      "e2_rate_cyclist": 0.57,
+      "ref_cyclist": -1.56,
+      "median_base_pedestrian": -1.14,
+      "delta_ref_pedestrian": 0.32,
+      "n_pedestrian": 9,
+      "base_minus_ground_pedestrian": 0.14,
+      "e2_rate_pedestrian": 0.56
+    },
+    "rule": "batch_rule_base"
+  },
+  {
+    "lot": "lo2",
+    "flag": false,
+    "type": "L-NONE",
+    "evidence": {}
+  },
+  {
+    "lot": "lo3",
+    "flag": false,
+    "type": "L-NONE",
+    "evidence": {}
+  },
+  {
+    "lot": "lo4",
+    "flag": false,
+    "type": "L-NONE",
+    "evidence": {}
+  },
+  {
+    "lot": "lo5",
+    "flag": false,
+    "type": "L-NONE",
+    "evidence": {}
+  },
+  {
+    "lot": "lo6",
+    "flag": false,
+    "type": "L-NONE",
+    "evidence": {}
+  }
+]
