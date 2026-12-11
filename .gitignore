@@ -36,3 +36,7 @@ coach_*
 !/ket-qua/present.pdf
 !/ket-qua/verdict_revised.json
 *.enc
+
+# IDE và Claude Code, không đưa lên fork.
+/.idea/
+/.claude/
