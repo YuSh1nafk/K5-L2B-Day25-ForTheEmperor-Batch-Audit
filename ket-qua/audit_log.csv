@@ -1,0 +1,9 @@
+lot,frame,box_id,class,pass,reviewer,opened,code,level,scope,fixed,note
+lo1,s01f29,p9,Cyclist,2,P2,Y,E6,,box,N,v?ng 2 #1 ? pp_id=56 ? l?ch 0.54 m; ng??i ki?m b?o box ma
+lo1,s01f59,p18,Cyclist,2,P2,Y,E6,,box,N,v?ng 2 #2 ? pp_id=923 ? l?ch 0.48 m; ng??i ki?m b?o box ma
+lo1,s05f39,p36,Cyclist,2,P2,Y,E6,,box,N,v?ng 2 #3 ? pp_id=576 ? l?ch 0.45 m; ng??i ki?m b?o box ma
+lo1,s01f59,p3,Cyclist,2,P2,Y,E6,,box,N,v?ng 2 #4 random ? pp_id=707 ? l?ch 0.27 m; ng??i ki?m b?o box ma
+lo1,s03f49,p36,Cyclist,,,N,,,,,v?ng 3 ? task 90 ? pp_id=611 ? sau s?a
+lo1,s04f15,p3,Cyclist,,,N,,,,,v?ng 3 ? task 90 ? pp_id=732 ? sau s?a
+lo2,s04f12,p9,Car,2,P2,Y,,,,N,ID CVAT 98; c? xe th?t; l?ch tr?i kho?ng 0.3 m; ch?a k?t lu?n E7
+lo2,s03f33,p4,Car,2,P2,Y,,,,N,ID CVAT 81; c? xe th?t; l?ch tr?i kho?ng 0.2 m; l?ch h??ng ch?a ?o g?c
