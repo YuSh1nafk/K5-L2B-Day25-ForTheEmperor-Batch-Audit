@@ -15,12 +15,22 @@
 | Mã | Vai | Chịu trách nhiệm chính (đầu ra) | Ngồi máy |
 | --- | --- | --- | --- |
 | **P1** | Trưởng nhóm / Hướng dẫn | `audit_plan.md`, luật quyết định, mã lỗi, nguyên nhân gốc, `diagnosis.json`, `report/team/group_report.md` | Máy A: task CVAT `lo1`, `lo2` |
-| **P2** | Script (người quen code nhất) | `src/batch_checks.py`, `script_note.md`, `batch_report.json`, `batch_report_sau_sua.json`, chạy `fix_lot.py` | **Máy chung** (đủ dữ liệu 6 lô) + task CVAT `lo3` |
+| **P2** | Script (người quen code nhất) | `src/batch_checks.py`, `script_note.md`, `batch_report.json`, `batch_report_sau_sua.json`, chạy `fix_lot.py` | Máy B: task CVAT `lo3`, là máy chạy script |
 | **P3** | Nhật ký | `audit_log.csv`, `fix_log.csv`, đếm ngân sách 40, `model_defect_report.md`, ≥ 3 `tickets/TK-*.md` | Máy C: task CVAT `lo4` |
 | **P4** | QC | Rút mẫu & tổng hợp `qc.csv` (≥ 60 box, ≥ 8/lô), `decision.md` | Máy D: task CVAT `lo5` |
 | **P5** | Điều phối / Git / Slide | Nhắc giờ, đổi vòng, đúng tên tệp, chạy `labkit --checkpoint`, push + tag, `prelabel_report.md` (T1), `present.pdf` | Máy E: task CVAT `lo6` |
 
 Quy tắc chung: **làm lô nào thì ngồi máy giữ task lô đó**, không tạo lại task. Trong mọi nhật ký ghi **mã vai** (P1…P5), không ghi tên thật. Ai cũng viết báo cáo cá nhân `report/team/<MSSV>_<HoTen>.md` + 3 câu exit ticket.
+
+### Không có máy chung: chia sẻ qua git
+
+Mỗi người chạy CVAT riêng trên máy mình, không có server hay máy chung. Thay vào đó:
+
+- **Mọi máy đều mở đủ gói vào `data/`** (`labkit.vault unlock` mở cả 6 lô). Dữ liệu `data/` không đưa lên git, nhưng ai cũng có đủ để chạy script. Chỉ phần **task CVAT** là chia theo máy.
+- **Việc của "máy chung" làm trên máy P2** (chạy `batch_checks.py`) và **máy P4** (rút mẫu QC). Rút mẫu dùng seed là mã nhóm nên máy nào rút cũng ra cùng danh sách.
+- **Tệp trong `ket-qua/` đi qua git:** người tạo tệp commit + push lên `main`, người cần thì `git pull`. `.gitignore` đã cho phép `lo<n>_fixed.json`, `batch_report*.json`, `flags.csv`, `audit_log.csv`, `fix_log.csv`, `qc.csv`, `diagnosis.json`.
+- **Tránh xung đột khi nhiều người cùng sửa một tệp:** mỗi tệp dùng chung chỉ có **một người ghi**. `audit_log.csv` và `fix_log.csv` do **P3** ghi; `qc.csv` do **P4** ghi. Người khác gửi dòng của mình vào chat nhóm (đúng cột của mẫu), người giữ tệp chép vào rồi push.
+- Luôn `git pull --rebase` trước khi push.
 
 ## 3. Chuẩn bị TRƯỚC giờ lab (ai cũng làm)
 
@@ -40,7 +50,7 @@ Quy tắc chung: **làm lô nào thì ngồi máy giữ task lô đó**, không 
 - **Mỗi máy** tạo task cho đúng lô mình giữ:
   - Máy A (P1): `python scripts/prelabel.py create --group <NHOM> --lot 1 --lot 2 --host http://localhost:8080 --user <tk>`
   - Máy B (P2): `--lot 3` · Máy C (P3): `--lot 4` · Máy D (P4): `--lot 5` · Máy E (P5): `--lot 6`
-- **P2 (máy chung):** `python check_setup.py --data data --cvat-url http://localhost:8080` phải thấy đủ 6 lô.
+- **Mỗi máy:** `python check_setup.py --data data --cvat-url http://localhost:8080` phải thấy đủ 6 lô trong `data/`.
 - **P5:** điền `TEAM.md` (mã nhóm, MSSV, mã vai, ai giữ lô nào) và tạo thư mục `ket-qua/tickets`, `local/`.
 
 ### 14:10–14:40 · T1 · Đo mốc đối chiếu (trên 1 frame Day 24, không phải 6 lô)
@@ -79,7 +89,8 @@ Quy tắc chung: **làm lô nào thì ngồi máy giữ task lô đó**, không 
   Ghi 1 dòng `fix_log.csv` (tham số, lý do, phạm vi, số box, chỉ số trước/sau).
 - **Vòng 3:** người mới mở lại **≥ 2 box khác** để xác minh, ghi `audit_log.csv`. Chỉ số xấu đi → hoàn tác, đưa bản thử ra `local/`.
 - **P3** suốt T4: đếm lượt soi, báo nhóm khi gần 40. `python scripts/audit_report.py ket-qua/audit_log.csv`
-- **Cuối T4 — P2:** gom mọi `lo<n>_fixed.json` về máy chung →
+- **Người sửa ở vòng 2** commit + push `ket-qua/lo<n>_fixed.json` ngay sau khi sửa.
+- **Cuối T4 — P2:** `git pull` để lấy mọi `lo<n>_fixed.json` →
   `python src/batch_checks.py data --fixed ket-qua --out ket-qua/batch_report_sau_sua.json` → **P5:** `labkit --checkpoint audit`.
 
 ### 16:45–17:10 · T5 · Báo cáo lỗi model
@@ -88,7 +99,7 @@ Quy tắc chung: **làm lô nào thì ngồi máy giữ task lô đó**, không 
 - **P4 + P2:** song song rút mẫu QC (bước T6) để tiết kiệm thời gian, nếu tệp `_fixed` đã chốt.
 
 ### 17:10–17:25 · T6 · QC và quyết định (HẠN 17:25)
-- **P4** trên máy chung: `python scripts/qc_sample.py draw data --group <NHOM> --fixed ket-qua --out ket-qua/qc.csv` → chia danh sách theo lô cho người giữ máy từng lô (P1: lo1–2, P2: lo3, P3: lo4, P4: lo5, P5: lo6).
+- **P4** `git pull` (lấy đủ `lo<n>_fixed.json` cuối) rồi trên máy mình: `python scripts/qc_sample.py draw data --group <NHOM> --fixed ket-qua --out ket-qua/qc.csv` → push `qc.csv` → chia danh sách theo lô cho người giữ máy từng lô (P1: lo1–2, P2: lo3, P3: lo4, P4: lo5, P5: lo6). Mọi người gửi kết quả QC cho P4 điền vào `qc.csv`.
 - **Tất cả:** tìm box theo `frame` + `box_id` → lấy `pp_id` trong JSON → xem trong CVAT; điền `reviewer`, `OK` hoặc mã E + mức. **Không sửa** `lot_sha256`.
 - **P4:** `python scripts/qc_sample.py summary ket-qua/qc.csv --data data --fixed ket-qua` → viết `decision.md` (seed, lý do).
 - **P1:** điền `ket-qua/diagnosis.json` đủ 6 lô (`final_file` = `lo<n>_fixed.json` hoặc `""`; Hold/Rework phải có `root_cause`). Lô < 8 box QC → Hold + `qc_shortfall`.
