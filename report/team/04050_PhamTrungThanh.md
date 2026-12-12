@@ -9,6 +9,7 @@
 - T1: đo pre-label trên frame `s01f58`, viết [`prelabel_report.md`](../../ket-qua/prelabel_report.md).
 - Sửa lo6 (`L-Z`): `fix_lot.py --dz -0.46` cho 192 box → [`lo6_fixed.json`](../../ket-qua/lo6_fixed.json); viết phiếu [TK-3](../../ket-qua/tickets/TK-3.md).
 - QC lo4: 8 box, cả 8 OK.
+- Soạn slide thuyết trình 5 trang (chỉ bảng và biểu đồ vector, không ảnh): [`present.pdf`](../../ket-qua/present.pdf).
 
 ## Phiếu cá nhân
 
@@ -32,4 +33,4 @@ Lỗi cả lô nâng cả class lên cùng một mức. `L-Z` ở lo6: đáy Car
 Sau `--dz -0.46`: đáy − mặt đất Car +0,52 → +0,06 m, Cyclist +0,55 → +0,09 m, tỉ lệ E2 Car 78% → 29%, cờ `lo6:L-Z` tắt khi chạy lại `batch_checks.py --fixed ket-qua`. Nếu đáy về âm (box chìm xuống đất) thì hoàn tác và chọn mức hạ nhỏ hơn. Xác minh trên box khác: 13 box lo6 trong mẫu QC, do P1 xem, đều OK.
 
 **3. Nếu lô sau sửa chỉ còn 7 box đủ điều kiện QC thì sao?**
-Chọn **Hold**, vì chưa đủ 8 box QC mỗi lô theo luật nhóm. Ghi ở `ket-qua/decision.md` (dòng lô đó, lý do 7/8 box) và `verdict: Hold` kèm `root_cause` trong `ket-qua/diagnosis.json`.
+Chọn **Hold** (giữ Hold đến lúc nộp, xem hết cả 7 box và bù từ lô khác cho đủ 60 box). Ghi trường `qc_shortfall` (giải thích thiếu box đủ điều kiện) cùng `verdict: "Hold"` và `root_cause` trong `ket-qua/diagnosis.json`, và ghi rõ số liệu vào `ket-qua/decision.md`.
